@@ -11,19 +11,26 @@ GestureRecognizerOptions = mp.tasks.vision.GestureRecognizerOptions
 VisionRunningMode = mp.tasks.vision.RunningMode
 
 # 使用图片推理还是视频推理
-mode = "image"
+mode = "video"
 # 选择手势分类模型，官方提供的models/gesture_recognizer.task
 # 自定训练好的模型：models/custom_gesture_recognizer.task
 model_asset_path = 'models/custom_gesture_recognizer.task'
 # 视频文件路径或者摄像头ID
 video_path_or_id = 0
 # 是否显示结果图片或者视频
-show_image_or_video = False
+show_image_or_video = True
 
 if mode == "video":
     cap = cv2.VideoCapture(0)
     if not cap.isOpened():
         raise RuntimeError("无法打开摄像头或者视频！")
+    
+    # 获取视频帧率（如果是摄像头，使用默认值）
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if fps <= 0:
+        fps = 30  # 摄像头默认30fps
+    frame_count = 0  # 用于计算时间戳
+
     options = GestureRecognizerOptions(
         base_options=BaseOptions(model_asset_path=model_asset_path),
         num_hands=2,
@@ -36,9 +43,13 @@ if mode == "video":
             # 创建MediaPipe图像副本用于显示
             display_frame = frame.copy()
 
+            # 计算时间戳（毫秒）
+            timestamp_ms = int(frame_count * (1000 / fps))
+            frame_count += 1
+
             # 读取视频帧
             mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame)
-            result = recognizer.recognize(mp_image)
+            result = recognizer.recognize_for_video(mp_image, timestamp_ms)
 
             # 绘制每只手的关键点和连线
             if result.hand_landmarks:
